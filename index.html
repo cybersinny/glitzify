@@ -59,6 +59,8 @@ canvas{width:auto;max-width:100%;max-height:42vh;margin:0 auto}
 .btn,.seg button{min-height:44px}
 .ck label{min-height:36px}
 }
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}#ov[hidden]{display:none}
+.ovb{max-width:520px;width:100%;display:grid;gap:12px;text-align:center;color:#fff}.ovb img{width:100%;max-height:65vh;object-fit:contain;border-radius:10px;-webkit-touch-callout:default}.ovb p{margin:0}
 </style></head>
 <body><header class="hd"><h1>Glitzify</h1><p class="sub">Upload a photo, type something and turn it into rhinestone lettering.</p></header>
 <main>
@@ -81,12 +83,13 @@ Pop</textarea></div>
 <label style="font-weight:400;display:flex;gap:6px;align-items:center;margin:8px 0 0"><input type="checkbox" id="place">Place shapes by tapping the image (tap a shape to move it)</label></div>
 <div><label for="fsz">Shape size</label><input type="range" id="fsz" min="20" max="80" value="34"></div>
 <div class="row"><button class="btn alt" id="undo">Undo shape</button><button class="btn alt" id="clr">Clear shapes</button></div>
-<div class="row"><button class="btn alt" id="re">Reshuffle</button><button class="btn" id="mk">Create image</button></div>
+<div class="row"><button class="btn alt" id="re">Reshuffle</button><button class="btn" id="mk">Save image</button></div>
 </div></section>
 <section class="stage">
 <canvas id="cv" width="1000" height="700"></canvas>
 <p class="hint">Drag on the image to move the text, or drop a photo on it to use it as the background. With “Place shapes” on, each tap adds a shape.</p>
 </section></main>
+<div id="ov" hidden><div class="ovb"><img id="ovi" alt="Your Glitzify image"><p>Press and hold the image, then tap “Save to Photos”.</p><button class="btn" id="ovx">Close</button></div></div>
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d');
@@ -192,7 +195,12 @@ busy=false;if(again){again=false;render()}}
 let q=0;const go=()=>{cancelAnimationFrame(q);q=requestAnimationFrame(render)};
 ['txt','font','heart','tear','star','size','gem'].forEach(id=>$(id).addEventListener('input',go));
 $('re').onclick=()=>{seed=Math.random()*1e9|0;go()};
-$('mk').onclick=()=>{const u=cv.toDataURL('image/png');const a=document.createElement('a');a.href=u;a.download='glitzify.png';a.click()};
+$('mk').onclick=()=>cv.toBlob(async b=>{
+const f=new File([b],'glitzify.png',{type:'image/png'}),u=URL.createObjectURL(b);
+if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform))){$('ovi').src=u;$('ov').hidden=false;return}
+const a=document.createElement('a');a.href=u;a.download='glitzify.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)},'image/png');
+$('ovx').onclick=()=>{$('ov').hidden=true};
 let drag=false;
 let ds=null;
 const mv=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;if(ds){ds.x=x;ds.y=y}else pos={x,y};go()};
